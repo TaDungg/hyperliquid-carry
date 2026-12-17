@@ -27,7 +27,7 @@ VISION_URL = "https://data.binance.vision/data"
 KLINE_PATH = {"spot": "spot/monthly/klines", "perp": "futures/um/monthly/klines"}
 
 COINS = ["BTC", "ETH"]
-START = "2020-01-01"     # đủ dài cho biến thể A; chọn đoạn thử/khóa trong research_plan.md
+START = "2020-01-01"
 KLINE_COLS = ["open_time", "open", "high", "low", "close", "volume"]
 
 

@@ -28,7 +28,7 @@ COINS = ["BTC", "ETH"]
 # trước mốc này Hyperliquid trả funding mỗi 8 giờ, rate là rate 8 giờ (0.01% mức nền);
 # từ mốc này trả mỗi giờ, rate 1 giờ (0.00125%). Kiểm trong funding_BTC.json ngày 2026-12-17.
 HL_HOURLY_FROM = pd.Timestamp("2023-06-08 01:00", tz="UTC")
-# đoạn khóa (docs/research_plan.md): load() mặc định cắt bỏ, chỉ mở một lần ở M5
+# đoạn khóa: load() mặc định cắt bỏ
 LOCK_START = pd.Timestamp("2026-01-01", tz="UTC")
 
 COLUMNS = ["hl_funding", "hl_premium", "hl_interval_h", "bn_funding", "bn_interval_h",
