@@ -12,6 +12,7 @@ dependencies = [
     "pyarrow",
     "matplotlib",
     "requests",
+    "statsmodels",
 ]
 
 [project.optional-dependencies]

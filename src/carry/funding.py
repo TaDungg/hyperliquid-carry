@@ -1,11 +1,13 @@
-"""Phân tích funding: quy năm, phân phối, autocorrelation, regime theo ngày.
+"""Phân tích funding: quy năm, phân phối, autocorrelation, regime theo ngày; basis và công thức funding.
 
-Mọi số đều là funding QUY NĂM (0.1095 = 10.95%/năm), short perp nhận khi dương.
+Funding là số QUY NĂM (0.1095 = 10.95%/năm), short perp nhận khi dương.
+Riêng phần công thức và basis ở cuối file dùng rate của kỳ 8 giờ (0.0001 = 1 bps).
 Hyperliquid chỉ lấy từ HL_HOURLY_FROM (trả mỗi giờ) -> mỗi dòng của một sàn
 đều dài bằng nhau (HL 1 giờ, Binance 8 giờ), nên thống kê không cần trọng số.
 """
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
 
 from carry.clean import HL_HOURLY_FROM
 
@@ -93,3 +95,86 @@ def p_stay(s, threshold=HIGH, lag_h=24):
     later = s.shift(freq=f"-{lag_h}h").reindex(s.index)     # giá trị lúc t + lag_h, đặt ở dòng t
     pairs = later[(s > threshold) & later.notna()]
     return (pairs > threshold).mean()
+
+
+# ---------------------------------------------------------------- công thức funding
+INTEREST = 0.0001       # lãi 8 giờ, cả hai sàn
+CLAMP = 0.0005          # biên clamp 8 giờ, cả hai sàn (tài liệu 2026-12)
+# Hyperliquid đổi biên clamp trong 2023, mốc -> biên. Suy ra từ dữ liệu BTC và ETH (đổi cùng lúc):
+# với lịch này công thức khớp chính xác mọi giờ từ HL_HOURLY_FROM tới 2025-12-31,
+# trừ 12 giờ của ETH trong 2023-07-16 -> 07-17.
+HL_CLAMP = pd.Series([0.0003, 0.0, 0.0003, 0.0002, 0.0003, 0.0005], index=pd.DatetimeIndex([
+    "2023-06-08 01:00", "2023-06-16 21:00", "2023-07-15 03:00", "2023-07-16 01:00",
+    "2023-07-18 20:00", "2023-12-11 23:00",
+], tz="UTC"))
+
+
+def formula_8h(premium, clamp=CLAMP, interest=INTEREST):
+    """Rate 8 giờ theo công thức chung của hai sàn: P + clamp(I - P, -clamp, clamp)."""
+    return premium + (interest - premium).clip(-clamp, clamp)
+
+
+def hl_clamp(index):
+    """Biên clamp Hyperliquid tại từng mốc trong index. Trước mốc đầu -> NaN."""
+    return HL_CLAMP.reindex(index, method="ffill")
+
+
+def per_8h(table):
+    """Hai sàn trên cùng các mốc trả của Binance, mọi rate là rate của kỳ 8 giờ (t - 8h, t].
+
+    bn_premium: trung bình trọng số 1..8 (giờ gần mốc trả nặng hơn), như cách Binance tính.
+    hl_funding: tổng 8 rate giờ. hl_premium: trung bình 8 giờ.
+    Thiếu một giờ bất kỳ trong kỳ -> NaN.
+    """
+    bn_p = table["bn_premium"]
+    weighted = sum(bn_p.shift(k) * (8 - k) for k in range(8)) / 36
+    out = pd.DataFrame({
+        "bn_funding": table["bn_funding"],
+        "bn_premium": weighted,
+        "hl_funding": table["hl_funding"].rolling(8).sum(),
+        "hl_premium": table["hl_premium"].rolling(8).mean(),
+    })
+    return out[table["bn_funding"].notna()]
+
+
+# ---------------------------------------------------------------- basis và chênh lệch hai sàn
+def basis(table):
+    """Basis Binance = giá perp / giá spot - 1, theo close cùng giờ."""
+    return (table["bn_perp_close"] / table["bn_spot_close"] - 1).rename("bn_basis")
+
+
+def zones(premium):
+    """Premium nằm đâu so với dải [I - CLAMP, I + CLAMP] = [-4, +6] bps.
+
+    'inside': funding bị ghim đúng mức nền. 'below' / 'above': funding chạy theo premium.
+    """
+    out = pd.Series("inside", index=premium.index)
+    out[premium < INTEREST - CLAMP] = "below"
+    out[premium > INTEREST + CLAMP] = "above"
+    return out.where(premium.notna())
+
+
+def regress(x, y):
+    """Hồi quy y theo x (OLS), bỏ dòng thiếu ở 1 trong 2 bên."""
+    pair = pd.concat({"x": x, "y": y}, axis=1).dropna()
+    fit = sm.OLS(pair["y"], sm.add_constant(pair["x"])).fit()
+    return {"n": len(pair), "slope": fit.params["x"], "intercept": fit.params["const"],
+            "r2": fit.rsquared}
+
+
+def split_gap(rates):
+    """Tách chênh lệch funding (Hyperliquid - Binance) từ bảng per_8h(), bỏ dòng thiếu.
+
+    premium: đưa premium hai sàn qua CÙNG một công thức, phần lệch còn lại chỉ do premium.
+    rule:    phần Hyperliquid tính khác công thức đó (clamp từng giờ, biên clamp cũ năm 2023).
+    error:   sai số khi dựng lại funding Binance từ nến premium.
+    gap = premium + rule + error.
+    """
+    r = rates.dropna()
+    bn, hl = formula_8h(r["bn_premium"]), formula_8h(r["hl_premium"])
+    return pd.DataFrame({
+        "gap": r["hl_funding"] - r["bn_funding"],
+        "premium": hl - bn,
+        "rule": r["hl_funding"] - hl,
+        "error": bn - r["bn_funding"],
+    })

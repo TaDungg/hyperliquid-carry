@@ -9,6 +9,7 @@ Quy ước thời gian: dòng `time = t` là trạng thái TẠI mốc t, mọi 
     - hl_interval_h: số giờ của rate hl_funding (8 trước HL_HOURLY_FROM, sau đó 1)
     - bn_funding: funding Binance trả lúc t (rate cả kỳ), NaN ở giờ không trả
     - bn_interval_h: số giờ từ lần trả trước tới lần này
+    - bn_premium: premium index Binance, trung bình (open, high, low, close) của giờ kết thúc lúc t
 
 Output: data/clean/{coin}.parquet, reports/data_summary.csv
 """
@@ -31,7 +32,7 @@ HL_HOURLY_FROM = pd.Timestamp("2023-06-08 01:00", tz="UTC")
 # đoạn khóa: load() mặc định cắt bỏ
 LOCK_START = pd.Timestamp("2026-01-01", tz="UTC")
 
-COLUMNS = ["hl_funding", "hl_premium", "hl_interval_h", "bn_funding", "bn_interval_h",
+COLUMNS = ["hl_funding", "hl_premium", "hl_interval_h", "bn_funding", "bn_interval_h", "bn_premium",
            "bn_spot_close", "bn_perp_close", "bn_perp_high",
            "hl_spot_close", "hl_perp_close", "hl_perp_high"]
 
@@ -50,6 +51,13 @@ def _candles(df, prefix):
     df = df.assign(close_time=df["open_time"] + pd.Timedelta(hours=1))
     out, log = _by_hour(df, "close_time", ["close", "high"], prefix)
     return out.add_prefix(f"{prefix}_"), log
+
+
+def _bn_premium(df):
+    """Nến premium index -> cột bn_premium. Trung bình OHLC xấp xỉ trung bình cả giờ."""
+    df = df.assign(close_time=df["open_time"] + pd.Timedelta(hours=1),
+                   bn_premium=df[["open", "high", "low", "close"]].mean(axis=1))
+    return _by_hour(df, "close_time", ["bn_premium"], "bn_premium")
 
 
 def _bn_funding(df):
@@ -74,6 +82,7 @@ def build_table(coin):
         _bn_funding(binance.load_funding(coin)),
         _candles(binance.load_klines(coin, "spot"), "bn_spot"),
         _candles(binance.load_klines(coin, "perp"), "bn_perp"),
+        _bn_premium(binance.load_klines(coin, "premium")),
         _candles(hyperliquid.load_candles(coin, "spot"), "hl_spot"),
         _candles(hyperliquid.load_candles(coin, "perp"), "hl_perp"),
     ]

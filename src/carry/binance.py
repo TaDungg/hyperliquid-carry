@@ -1,11 +1,11 @@
-"""Tải funding perp và nến 1 giờ spot + perp từ Binance.
+"""Tải funding perp, nến 1 giờ spot + perp và premium index từ Binance.
 
 Chạy (từ thư mục hyperliquid-carry):
     python -m carry.binance
 
 Thư mục data/raw/binance/:
     funding_{coin}.json                      toàn bộ lịch sử, tải lại thì thay file cũ
-    {spot|perp}/{SYMBOL}-1h-{YYYY-MM}.zip    file tháng từ data.binance.vision, có rồi thì bỏ qua
+    {spot|perp|premium}/{SYMBOL}-1h-{YYYY-MM}.zip    file tháng từ data.binance.vision, có rồi thì bỏ qua
 
 File tháng chỉ có cho tháng đã kết thúc -> dữ liệu nến dừng ở cuối tháng trước.
 """
@@ -24,7 +24,8 @@ ROOT = Path(__file__).resolve().parents[2]      # thư mục hyperliquid-carry
 RAW_DIR = ROOT / "data" / "raw" / "binance"
 FUNDING_URL = "https://fapi.binance.com/fapi/v1/fundingRate"
 VISION_URL = "https://data.binance.vision/data"
-KLINE_PATH = {"spot": "spot/monthly/klines", "perp": "futures/um/monthly/klines"}
+KLINE_PATH = {"spot": "spot/monthly/klines", "perp": "futures/um/monthly/klines",
+              "premium": "futures/um/monthly/premiumIndexKlines"}     # nến của premium index
 
 COINS = ["BTC", "ETH"]
 START = "2020-01-01"

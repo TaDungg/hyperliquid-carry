@@ -116,6 +116,9 @@ Từ khóa: phân phối basis, hồi quy funding theo premium (`statsmodels` OL
 
 **Xong khi:** giải thích được vì sao funding hai sàn lệch nhau.
 
+- [x] Trả lời: `notebooks/03_basis.ipynb` mục 5. Hình ở `reports/figures/`: `basis_hist`, `funding_vs_premium`, `funding_gap`
+- Cần nhớ cho M4: tránh vào/ra ở giờ spot Binance ngừng giao dịch; funding Hyperliquid trước 2023-12-11 theo luật clamp cũ
+
 ### M4. Backtest (2–3 buổi)
 Chốt `research_plan.md` trước.
 
