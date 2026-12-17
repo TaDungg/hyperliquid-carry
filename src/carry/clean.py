@@ -28,6 +28,8 @@ COINS = ["BTC", "ETH"]
 # trước mốc này Hyperliquid trả funding mỗi 8 giờ, rate là rate 8 giờ (0.01% mức nền);
 # từ mốc này trả mỗi giờ, rate 1 giờ (0.00125%). Kiểm trong funding_BTC.json ngày 2026-12-17.
 HL_HOURLY_FROM = pd.Timestamp("2023-06-08 01:00", tz="UTC")
+# đoạn khóa (docs/research_plan.md): load() mặc định cắt bỏ, chỉ mở một lần ở M5
+LOCK_START = pd.Timestamp("2026-01-01", tz="UTC")
 
 COLUMNS = ["hl_funding", "hl_premium", "hl_interval_h", "bn_funding", "bn_interval_h",
            "bn_spot_close", "bn_perp_close", "bn_perp_high",
@@ -119,8 +121,12 @@ def save(table, coin, clean_dir=CLEAN_DIR):
     return path
 
 
-def load(coin, clean_dir=CLEAN_DIR):
-    return pd.read_parquet(Path(clean_dir) / f"{coin}.parquet")
+def load(coin, include_locked=False, clean_dir=CLEAN_DIR):
+    """Đọc bảng sạch. Mặc định chỉ trả phần trước LOCK_START."""
+    table = pd.read_parquet(Path(clean_dir) / f"{coin}.parquet")
+    if include_locked:
+        return table
+    return table[table.index < LOCK_START]
 
 
 # ---------------------------------------------------------------- chạy toàn bộ

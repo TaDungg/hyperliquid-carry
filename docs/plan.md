@@ -108,6 +108,9 @@ Viết dự đoán trước khi chạy: funding hôm nay cao thì 24 giờ sau c
 
 **Xong khi** trả lời được: funding cao kéo dài bao lâu? Bao nhiêu % thời gian âm? Từng năm khác nhau thế nào?
 
+- [x] Dự đoán ghi trước khi chạy và đoạn khóa (từ 2026-01-01) trong `docs/research_plan.md`
+- [x] Trả lời: `notebooks/02_funding.ipynb` mục 5. Hình ở `reports/figures/funding_*.png`
+
 ### M3. Basis (1 buổi)
 Từ khóa: phân phối basis, hồi quy funding theo premium (`statsmodels` OLS), chênh lệch hai sàn.
 
